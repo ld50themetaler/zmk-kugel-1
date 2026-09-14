@@ -253,10 +253,10 @@
         default_layer {
             display-name = "Default";
             bindings = <
-&mt LGUI ESC   &kp SINGLE_QUOTE        &kp COMMA  &lt 4 PERIOD     &kp P            &kp Y      &mkp MB1      &kp F  &kp G        &kp C  &kp R  &kp L      &kp SLASH
-&mt LCTRL TAB  &kp A                   &kp O      &mt LCTRL E      &kp U            &kp I      &kp D         &kp H  &mt RCTRL T  &kp N  &kp S  &kp MINUS
-&kp LSHFT      &kp SEMICOLON           &kp Q      &kp J            &kp K            &kp X      &kp B         &kp M  &kp W        &kp V  &kp Z
-&mo 4          &mt LEFT_ALT BACKSPACE  &mo 1      &mt LSHFT SPACE  &mt RCTRL ENTER  &mo RAISE  &mt RALT TAB
+&mt LGUI ESC   &kp SINGLE_QUOTE        &lt 5 COMMA  &lt 4 PERIOD     &kp P            &kp Y      &mkp MB1      &kp F  &kp G        &kp C  &kp R  &kp L      &kp SLASH
+&mt LCTRL TAB  &kp A                   &kp O        &mt LCTRL E      &kp U            &kp I      &kp D         &kp H  &mt RCTRL T  &kp N  &kp S  &kp MINUS
+&kp LSHFT      &kp SEMICOLON           &kp Q        &kp J            &kp K            &kp X      &kp B         &kp M  &kp W        &kp V  &kp Z
+&mo 4          &mt LEFT_ALT BACKSPACE  &mo 1        &mt LSHFT SPACE  &mt RCTRL ENTER  &mo RAISE  &mt RALT TAB
             >;
         };
 
@@ -296,17 +296,17 @@
 &trans  &trans  &mkp MB5  &trans  &mkp MCLK  &mkp MB4  &trans  &trans  &trans  &trans  &trans  &trans  &trans
 &trans  &trans  &mkp MB2  &trans  &mkp MB1   &trans    &trans  &trans  &trans  &trans  &trans  &trans
 &trans  &trans  &trans    &trans  &trans     &trans    &trans  &trans  &trans  &trans  &trans
-&trans  &trans  &tb_scrl_tog      &trans     &trans    &trans  &trans
+&trans  &trans  &tb_scrl_mo       &trans     &trans    &trans  &trans
             >;
         };
 
         snipe_layer {
             display-name = "Snipe";
             bindings = <
-&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
-&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
-&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
-&trans  &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &mkp MB5  &trans  &mkp MCLK  &mkp MB4  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &mkp MB2  &trans  &mkp MB1   &trans    &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans    &trans  &trans     &trans    &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &tb_scrl_mo       &trans     &trans    &trans  &trans
             >;
         };
 
