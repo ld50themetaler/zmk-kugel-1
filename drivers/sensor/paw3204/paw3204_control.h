@@ -54,6 +54,10 @@ uint16_t paw3204_control_get_automouse_time(void);
 // Acceleration Control
 void paw3204_control_toggle_acceleration(void);
 bool paw3204_control_is_acceleration_enabled(void);
+void paw3204_control_accel_up(void);
+void paw3204_control_accel_down(void);
+void paw3204_control_accel_reset(void);
+uint8_t paw3204_control_get_accel_level(void);
 
 // Dynamic Rotation Angle Control (-180 deg to +180 deg in 10-deg steps)
 void paw3204_control_rotate_cw(void);

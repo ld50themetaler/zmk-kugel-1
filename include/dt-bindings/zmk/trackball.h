@@ -20,6 +20,9 @@
 #define TB_AM_TIME_UP 11
 #define TB_AM_TIME_DN 12
 #define TB_AM_TIME_RES 13
+#define TB_ACCEL_UP  14
+#define TB_ACCEL_DN  15
+#define TB_ACCEL_RES 16
 
 /* Aliases for convenience */
 #define TB_ROT_R     TB_ROT_CW

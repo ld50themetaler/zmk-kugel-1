@@ -33,6 +33,9 @@
 #define TB_AM_TIME_UP   11
 #define TB_AM_TIME_DN   12
 #define TB_AM_TIME_RES  13
+#define TB_ACCEL_UP     14
+#define TB_ACCEL_DN     15
+#define TB_ACCEL_RES    16
 
 #define IND_BLE         1
 #define IND_BAT         2
@@ -140,6 +143,27 @@
             #binding-cells = <0>;
             bindings = <&tb TB_ACCEL_TOG>;
             label = "TB_ACCEL_TOG";
+        };
+
+        tb_accel_up: tb_accel_up {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            bindings = <&tb TB_ACCEL_UP>;
+            label = "TB_ACCEL_UP";
+        };
+
+        tb_accel_dn: tb_accel_dn {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            bindings = <&tb TB_ACCEL_DN>;
+            label = "TB_ACCEL_DN";
+        };
+
+        tb_accel_res: tb_accel_res {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            bindings = <&tb TB_ACCEL_RES>;
+            label = "TB_ACCEL_RES";
         };
 
         tb_rot_cw: tb_rot_cw {
@@ -260,8 +284,8 @@
             display-name = "Adjust";
             bindings = <
 &bootloader  &bt BT_SEL 0  &bt BT_SEL 1     &bt BT_SEL 2     &bt BT_SEL 3    &bt BT_SEL 4  &none          &bt BT_CLR    &ind_ble          &ind_bat          &ind_all            &ind_am_led  &bt BT_CLR_ALL
-&none        &tb_am_tog    &tb_scrl_tog     &tb_accel_tog    &tb_rot_res     &none         &kp C_PREV     &kp C_VOL_DN  &kp C_VOL_UP      &kp C_NEXT        &kp C_PP            &none
-&none        &tb_spd_dn    &tb_spd_up       &tb_scrl_dn      &tb_scrl_up     &tb_rot_ccw   &tb_rot_cw     &tb_am_time_dn &tb_am_time_up    &tb_am_time_res   &none
+&none        &tb_am_tog    &tb_scrl_tog     &tb_accel_tog    &tb_rot_res     &tb_accel_res &kp C_PREV     &kp C_VOL_DN  &kp C_VOL_UP      &kp C_NEXT        &kp C_PP            &none
+&tb_accel_dn &tb_spd_dn    &tb_spd_up       &tb_scrl_dn      &tb_scrl_up     &tb_rot_ccw   &tb_rot_cw     &tb_am_time_dn &tb_am_time_up    &tb_am_time_res   &tb_accel_up
 &trans       &trans        &trans           &trans           &trans          &trans        &trans
             >;
         };

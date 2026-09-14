@@ -117,9 +117,27 @@ static const struct rot_trig s_rot_table[36] = {
     /* 350 deg */ {  1008,  -178 },
 };
 
+#define MIN_ACCEL_LEVEL     1
+#define MAX_ACCEL_LEVEL     5
+#define DEFAULT_ACCEL_LEVEL 3
+
+struct tb_accel_profile {
+    int k_coeff;    // Curve multiplier in 1/1000th: 10, 20, 30, 45, 60
+    int max_factor; // Cap factor in 1/1000th: 2000, 2750, 3500, 4500, 6000
+};
+
+static const struct tb_accel_profile s_accel_table[MAX_ACCEL_LEVEL] = {
+    { .k_coeff = 10, .max_factor = 2000 }, // Level 1: Gentle (0.010, 2.00x cap)
+    { .k_coeff = 20, .max_factor = 2750 }, // Level 2: Mild   (0.020, 2.75x cap)
+    { .k_coeff = 30, .max_factor = 3500 }, // Level 3: Normal (0.030, 3.50x cap) [Default]
+    { .k_coeff = 45, .max_factor = 4500 }, // Level 4: Swift  (0.045, 4.50x cap)
+    { .k_coeff = 60, .max_factor = 6000 }, // Level 5: Ultra  (0.060, 6.00x cap)
+};
+
 struct tb_control_state {
     uint8_t speed_level;       // 1 (2.50x) to 16 (0.19x)
     uint8_t scroll_level;      // 1 (div 36) to 6 (div 6)
+    uint8_t accel_level;       // 1 to 5 (Level 3: 0.030, 3.5x default)
     int16_t rotation_angle;    // -180 to +180 deg (0 = default)
     uint16_t automouse_timeout_ms; // 200 to 3000 ms (800ms default)
     bool automouse_enabled;
@@ -135,6 +153,7 @@ struct tb_control_state {
 static struct tb_control_state g_tb = {
     .speed_level = DEFAULT_SPEED_LEVEL,
     .scroll_level = DEFAULT_SCROLL_LEVEL,
+    .accel_level = DEFAULT_ACCEL_LEVEL,
     .rotation_angle = DEFAULT_ROTATION_ANGLE,
     .automouse_timeout_ms = DEFAULT_AUTOMOUSE_TIMEOUT_MS,
     .automouse_enabled = false,
@@ -214,6 +233,21 @@ static int tb_settings_set(const char *name, size_t len, settings_read_cb read_c
         return rc;
     }
 
+    if (settings_name_steq(name, "accel_lvl", &next) && !next) {
+        if (len != sizeof(g_tb.accel_level)) {
+            return -EINVAL;
+        }
+        rc = read_cb(cb_arg, &g_tb.accel_level, sizeof(g_tb.accel_level));
+        if (rc >= 0) {
+            if (g_tb.accel_level < MIN_ACCEL_LEVEL || g_tb.accel_level > MAX_ACCEL_LEVEL) {
+                g_tb.accel_level = DEFAULT_ACCEL_LEVEL;
+            }
+            LOG_INF("Loaded tb/accel_lvl: %d", g_tb.accel_level);
+            return 0;
+        }
+        return rc;
+    }
+
     if (settings_name_steq(name, "rot", &next) && !next) {
         if (len != sizeof(g_tb.rotation_angle)) {
             return -EINVAL;
@@ -257,10 +291,11 @@ static void settings_save_work_handler(struct k_work *work)
     settings_save_one("tb/scrl", &g_tb.scroll_level, sizeof(g_tb.scroll_level));
     settings_save_one("tb/am_en", &am_val, sizeof(am_val));
     settings_save_one("tb/accel", &accel_val, sizeof(accel_val));
+    settings_save_one("tb/accel_lvl", &g_tb.accel_level, sizeof(g_tb.accel_level));
     settings_save_one("tb/rot", &g_tb.rotation_angle, sizeof(g_tb.rotation_angle));
     settings_save_one("tb/am_time", &g_tb.automouse_timeout_ms, sizeof(g_tb.automouse_timeout_ms));
-    LOG_INF("Trackball settings saved to NVS (speed=%d, scrl=%d (div %d), am_en=%d, accel=%d, rot=%d deg, am_time=%d ms)",
-            g_tb.speed_level, g_tb.scroll_level, s_scroll_div_table[g_tb.scroll_level - 1], am_val, accel_val, g_tb.rotation_angle, g_tb.automouse_timeout_ms);
+    LOG_INF("Trackball settings saved to NVS (speed=%d, scrl=%d (div %d), am_en=%d, accel=%d, accel_lvl=%d, rot=%d deg, am_time=%d ms)",
+            g_tb.speed_level, g_tb.scroll_level, s_scroll_div_table[g_tb.scroll_level - 1], am_val, accel_val, g_tb.accel_level, g_tb.rotation_angle, g_tb.automouse_timeout_ms);
 }
 
 static void schedule_settings_save(void)
@@ -324,12 +359,18 @@ void paw3204_control_calculate_motion(int dx, int dy, int *out_dx, int *out_dy)
     int den = s_speed_table[lvl - 1].den;
 
     // Smooth Quadratic Acceleration Curve
-    // Multiplier varies continuously without jarring thresholds:
+    // Multiplier varies continuously based on selected accel_level (1 to 5):
     //   v <= 1: 0.60x (micro-precision)
     //   v == 2: 0.80x (micro-precision)
     //   v == 3: 1.00x (linear baseline)
-    //   v >= 4: 1.00x + 0.03 * (v - 3)^2, capped at 3.50x (v >= 13)
+    //   v >= 4: 1.00x + (k_coeff/1000) * (v - 3)^2, capped at max_factor
     if (g_tb.acceleration_enabled) {
+        uint8_t a_lvl = g_tb.accel_level;
+        if (a_lvl < MIN_ACCEL_LEVEL || a_lvl > MAX_ACCEL_LEVEL) {
+            a_lvl = DEFAULT_ACCEL_LEVEL;
+        }
+        const struct tb_accel_profile *prof = &s_accel_table[a_lvl - 1];
+
         int v = abs(dx) > abs(dy) ? abs(dx) : abs(dy);
         int factor = 1000; // base 1.0x in 1/1000th scale
 
@@ -339,9 +380,9 @@ void paw3204_control_calculate_motion(int dx, int dy, int *out_dx, int *out_dy)
             factor = 800;  // 0.80x
         } else {
             int diff = v - 3;
-            factor = 1000 + 30 * diff * diff;
-            if (factor > 3500) {
-                factor = 3500; // Cap at 3.50x maximum boost
+            factor = 1000 + prof->k_coeff * diff * diff;
+            if (factor > prof->max_factor) {
+                factor = prof->max_factor; // Cap at profile maximum boost
             }
         }
 
@@ -500,6 +541,45 @@ void paw3204_control_toggle_acceleration(void)
 bool paw3204_control_is_acceleration_enabled(void)
 {
     return g_tb.acceleration_enabled;
+}
+
+void paw3204_control_accel_up(void)
+{
+    g_tb.acceleration_enabled = true;
+    if (g_tb.accel_level < MAX_ACCEL_LEVEL) {
+        g_tb.accel_level++;
+    }
+    LOG_INF("Trackball acceleration level up -> %d (k=0.%03d, max=%.2fx)",
+            g_tb.accel_level, s_accel_table[g_tb.accel_level - 1].k_coeff,
+            (double)s_accel_table[g_tb.accel_level - 1].max_factor / 1000.0);
+    schedule_settings_save();
+}
+
+void paw3204_control_accel_down(void)
+{
+    g_tb.acceleration_enabled = true;
+    if (g_tb.accel_level > MIN_ACCEL_LEVEL) {
+        g_tb.accel_level--;
+    }
+    LOG_INF("Trackball acceleration level down -> %d (k=0.%03d, max=%.2fx)",
+            g_tb.accel_level, s_accel_table[g_tb.accel_level - 1].k_coeff,
+            (double)s_accel_table[g_tb.accel_level - 1].max_factor / 1000.0);
+    schedule_settings_save();
+}
+
+void paw3204_control_accel_reset(void)
+{
+    g_tb.accel_level = DEFAULT_ACCEL_LEVEL;
+    g_tb.acceleration_enabled = true;
+    LOG_INF("Trackball acceleration level RESET -> %d (k=0.%03d, max=%.2fx)",
+            g_tb.accel_level, s_accel_table[g_tb.accel_level - 1].k_coeff,
+            (double)s_accel_table[g_tb.accel_level - 1].max_factor / 1000.0);
+    schedule_settings_save();
+}
+
+uint8_t paw3204_control_get_accel_level(void)
+{
+    return g_tb.accel_level;
 }
 
 /* --- Dynamic Rotation Angle Control --- */
