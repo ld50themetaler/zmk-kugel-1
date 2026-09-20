@@ -26,6 +26,9 @@
 #endif
 
 #include "kugel_indicator.h"
+#if IS_ENABLED(CONFIG_TRACKBALL_CONTROL)
+#include <trackball_control.h>
+#endif
 
 LOG_MODULE_REGISTER(kugel_indicator, CONFIG_ZMK_LOG_LEVEL);
 
@@ -385,6 +388,12 @@ void kugel_indicator_show_smoothing(bool enabled)
 
     LOG_INF("Indicator show smoothing: enabled=%d (pulses=%d)", enabled, g_ind.target_pulses);
     k_work_reschedule(&g_ind.work, K_MSEC(10));
+}
+
+/* Weak callback implementation from zmk-trackball-control */
+void trackball_control_on_smoothing_toggled(bool enabled)
+{
+    kugel_indicator_show_smoothing(enabled);
 }
 
 static void indicator_work_handler(struct k_work *work)
