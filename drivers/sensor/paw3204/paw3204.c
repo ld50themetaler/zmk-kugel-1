@@ -201,23 +201,29 @@ static void paw3204_poll(struct k_work *work)
 					int final_dx = 0, final_dy = 0;
 					paw3204_control_calculate_motion(rot_dx, rot_dy, &final_dx, &final_dy);
 
-					input_report_rel(dev, INPUT_REL_X, final_dx, false, K_NO_WAIT);
-					input_report_rel(dev, INPUT_REL_Y, final_dy, true, K_NO_WAIT);
+					if (final_dx != 0 || final_dy != 0) {
+						input_report_rel(dev, INPUT_REL_X, final_dx, false, K_NO_WAIT);
+						input_report_rel(dev, INPUT_REL_Y, final_dy, true, K_NO_WAIT);
+					}
 				}
 			}
 			data->idle_count = 0;
 		} else {
-			if (data->idle_count < 100) {
+			if (data->idle_count < 300) {
 				data->idle_count++;
 			}
 		}
 	} else {
-		if (data->idle_count < 100) {
+		if (data->idle_count < 300) {
 			data->idle_count++;
 		}
 	}
 
-	uint32_t next_poll_ms = (data->idle_count >= 20) ? 25 : 8;
+	if (data->idle_count >= 200) {
+		paw3204_control_clear_accum();
+	}
+
+	uint32_t next_poll_ms = (data->idle_count >= 200) ? 25 : 5;
 	k_work_reschedule(&data->poll_work, K_MSEC(next_poll_ms));
 }
 

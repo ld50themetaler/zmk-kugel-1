@@ -23,6 +23,7 @@
 #define TB_ACCEL_UP  14
 #define TB_ACCEL_DN  15
 #define TB_ACCEL_RES 16
+#define TB_SMOOTH_TOG 17
 
 /* Aliases for convenience */
 #define TB_ROT_R     TB_ROT_CW

@@ -145,6 +145,13 @@
             label = "TB_ACCEL_TOG";
         };
 
+        tb_smooth_tog: tb_smooth_tog {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            bindings = <&tb TB_SMOOTH_TOG>;
+            label = "TB_SMOOTH_TOG";
+        };
+
         tb_accel_up: tb_accel_up {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
@@ -284,7 +291,7 @@
             display-name = "Adjust";
             bindings = <
 &bootloader  &bt BT_SEL 0  &bt BT_SEL 1     &bt BT_SEL 2     &bt BT_SEL 3    &bt BT_SEL 4  &none          &bt BT_CLR    &ind_ble          &ind_bat          &ind_all            &ind_am_led  &bt BT_CLR_ALL
-&none        &tb_am_tog    &tb_scrl_tog     &tb_accel_tog    &tb_rot_res     &none         &none          &tb_accel_dn  &tb_accel_up      &tb_accel_res     &none               &none
+&none        &tb_am_tog    &tb_scrl_tog     &tb_accel_tog    &tb_smooth_tog  &tb_rot_res   &none          &tb_accel_dn  &tb_accel_up      &tb_accel_res     &none               &none
 &none        &tb_spd_dn    &tb_spd_up       &tb_scrl_dn      &tb_scrl_up     &tb_rot_ccw   &tb_rot_cw     &tb_am_time_dn &tb_am_time_up    &tb_am_time_res   &none
 &trans       &trans        &trans           &trans           &trans          &trans        &trans
             >;

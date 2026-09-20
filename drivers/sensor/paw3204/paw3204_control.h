@@ -66,6 +66,11 @@ void paw3204_control_rotate_reset(void);
 int16_t paw3204_control_get_rotation_angle(void);
 void paw3204_control_rotate_motion(int in_dx, int in_dy, int *out_dx, int *out_dy);
 
+// Smoothing (EMA Filter) Control
+void paw3204_control_toggle_smoothing(void);
+bool paw3204_control_is_smoothing_enabled(void);
+void paw3204_control_clear_accum(void);
+
 #ifdef __cplusplus
 }
 #endif

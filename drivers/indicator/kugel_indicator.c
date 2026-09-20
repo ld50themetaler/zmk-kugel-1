@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (c) 2026 The ZMK Contributors
  * SPDX-License-Identifier: MIT
  */
@@ -46,6 +46,7 @@ enum indicator_mode {
     MODE_SHOW_ALL_PAUSE,
     MODE_SHOW_ALL_BATTERY,
     MODE_AM_PREVIEW_OFF,
+    MODE_SHOW_SMOOTHING,
 };
 
 enum am_led_mode {
@@ -65,7 +66,6 @@ static struct {
     bool is_sleeping;
     bool is_long_pulse;
     struct k_work_delayable work;
-    struct k_work_delayable glow_work;
 } g_ind;
 
 static uint8_t g_am_led_mode = AM_LED_DIM;
@@ -348,7 +348,6 @@ void kugel_indicator_trigger(uint8_t mode)
 
     stop_am_pwm();
     k_work_cancel_delayable(&g_ind.work);
-    k_work_cancel_delayable(&g_ind.glow_work);
     led_set(false);
 
     switch (mode) {
@@ -367,38 +366,25 @@ void kugel_indicator_trigger(uint8_t mode)
     }
 }
 
-static void glow_off_work_handler(struct k_work *work)
-{
-    if (g_ind.is_sleeping) {
-        led_set(false);
-        return;
-    }
-
-    if (g_mouse_layer_active && g_am_led_mode != AM_LED_OFF) {
-        start_am_pwm();
-    } else if (g_ind.mode < MODE_SHOW_BLE) {
-        led_set(false);
-    }
-}
-
-void kugel_indicator_key_press(void)
+void kugel_indicator_show_smoothing(bool enabled)
 {
     if (g_ind.is_sleeping) {
         return;
     }
 
-    // Do not interrupt on-demand indicator sequences
-    if (g_ind.mode >= MODE_SHOW_BLE) {
-        return;
-    }
+    stop_am_pwm();
+    k_work_cancel_delayable(&g_ind.work);
+    led_set(false);
 
-    // Low Battery Key Glow: when SOC <= 20%, blink LED for 25ms on each key press
-    uint8_t soc = zmk_battery_state_of_charge();
-    if (soc <= 20) {
-        k_timer_stop(&g_am_pwm_timer);
-        led_set(true);
-        k_work_reschedule(&g_ind.glow_work, K_MSEC(25));
-    }
+    g_ind.mode = MODE_SHOW_SMOOTHING;
+    g_ind.step = 0;
+    // ON: 2 distinct pulses (120ms ON, 100ms OFF, 120ms ON) -> "Pi-Pi"
+    // OFF: 1 short pulse (60ms ON) -> "Pip"
+    g_ind.target_pulses = enabled ? 2 : 1;
+    g_ind.is_long_pulse = false;
+
+    LOG_INF("Indicator show smoothing: enabled=%d (pulses=%d)", enabled, g_ind.target_pulses);
+    k_work_reschedule(&g_ind.work, K_MSEC(10));
 }
 
 static void indicator_work_handler(struct k_work *work)
@@ -410,6 +396,25 @@ static void indicator_work_handler(struct k_work *work)
     }
 
     switch (g_ind.mode) {
+    case MODE_SHOW_SMOOTHING: {
+        uint8_t max_pulse_steps = g_ind.target_pulses * 2;
+        if (g_ind.step < max_pulse_steps) {
+            if (g_ind.step % 2 == 0) {
+                led_set(true);
+                g_ind.step++;
+                uint32_t on_ms = (g_ind.target_pulses == 2) ? 120 : 60;
+                k_work_reschedule(&g_ind.work, K_MSEC(on_ms));
+            } else {
+                led_set(false);
+                g_ind.step++;
+                k_work_reschedule(&g_ind.work, K_MSEC(100));
+            }
+        } else {
+            return_to_idle_or_advertising();
+        }
+        break;
+    }
+
     case MODE_AM_PREVIEW_OFF:
         led_set(false);
         return_to_idle_or_advertising();
@@ -559,7 +564,6 @@ static int activity_state_listener(const zmk_event_t *eh)
         g_ind.is_sleeping = true;
         stop_am_pwm();
         k_work_cancel_delayable(&g_ind.work);
-        k_work_cancel_delayable(&g_ind.glow_work);
         led_set(false);
         g_ind.mode = MODE_IDLE;
     } else if (ev->state == ZMK_ACTIVITY_ACTIVE && g_ind.is_sleeping) {
@@ -605,7 +609,6 @@ static int kugel_indicator_init(void)
     }
 
     k_work_init_delayable(&g_ind.work, indicator_work_handler);
-    k_work_init_delayable(&g_ind.glow_work, glow_off_work_handler);
     k_timer_init(&g_am_pwm_timer, am_pwm_timer_handler, NULL);
 
     LOG_INF("Kugel indicator initialized successfully on P0.08");

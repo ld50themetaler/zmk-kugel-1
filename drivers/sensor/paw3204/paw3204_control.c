@@ -18,6 +18,10 @@
 
 #include "paw3204_control.h"
 
+#if IS_ENABLED(CONFIG_KUGEL_INDICATOR)
+#include "kugel_indicator.h"
+#endif
+
 LOG_MODULE_REGISTER(paw3204_control, LOG_LEVEL_INF);
 
 // Default Configuration Constants
@@ -146,6 +150,7 @@ struct tb_control_state {
     bool scroll_mode;
     bool scroll_axis_lock;
     bool acceleration_enabled;
+    bool smoothing_enabled;
     struct k_work_delayable automouse_timeout_work;
     struct k_work_delayable settings_save_work;
 };
@@ -162,10 +167,17 @@ static struct tb_control_state g_tb = {
     .scroll_mode = false,
     .scroll_axis_lock = true,
     .acceleration_enabled = true,
+    .smoothing_enabled = false,
 };
+
+#define MOTION_SCALE 1000
 
 static int s_rot_x_accum = 0;
 static int s_rot_y_accum = 0;
+static int s_motion_x_accum = 0;
+static int s_motion_y_accum = 0;
+static int s_ema_x = 0;
+static int s_ema_y = 0;
 
 /* --- Settings (NVS) Persistence --- */
 #if IS_ENABLED(CONFIG_SETTINGS)
@@ -278,6 +290,20 @@ static int tb_settings_set(const char *name, size_t len, settings_read_cb read_c
         return rc;
     }
 
+    if (settings_name_steq(name, "smth", &next) && !next) {
+        uint8_t val = 0;
+        if (len != sizeof(val)) {
+            return -EINVAL;
+        }
+        rc = read_cb(cb_arg, &val, sizeof(val));
+        if (rc >= 0) {
+            g_tb.smoothing_enabled = (val != 0);
+            LOG_INF("Loaded tb/smth: %d", g_tb.smoothing_enabled);
+            return 0;
+        }
+        return rc;
+    }
+
     return -ENOENT;
 }
 
@@ -287,6 +313,7 @@ static void settings_save_work_handler(struct k_work *work)
 {
     uint8_t am_val = g_tb.automouse_enabled ? 1 : 0;
     uint8_t accel_val = g_tb.acceleration_enabled ? 1 : 0;
+    uint8_t smth_val = g_tb.smoothing_enabled ? 1 : 0;
     settings_save_one("tb/speed", &g_tb.speed_level, sizeof(g_tb.speed_level));
     settings_save_one("tb/scrl", &g_tb.scroll_level, sizeof(g_tb.scroll_level));
     settings_save_one("tb/am_en", &am_val, sizeof(am_val));
@@ -294,8 +321,9 @@ static void settings_save_work_handler(struct k_work *work)
     settings_save_one("tb/accel_lvl", &g_tb.accel_level, sizeof(g_tb.accel_level));
     settings_save_one("tb/rot", &g_tb.rotation_angle, sizeof(g_tb.rotation_angle));
     settings_save_one("tb/am_time", &g_tb.automouse_timeout_ms, sizeof(g_tb.automouse_timeout_ms));
-    LOG_INF("Trackball settings saved to NVS (speed=%d, scrl=%d (div %d), am_en=%d, accel=%d, accel_lvl=%d, rot=%d deg, am_time=%d ms)",
-            g_tb.speed_level, g_tb.scroll_level, s_scroll_div_table[g_tb.scroll_level - 1], am_val, accel_val, g_tb.accel_level, g_tb.rotation_angle, g_tb.automouse_timeout_ms);
+    settings_save_one("tb/smth", &smth_val, sizeof(smth_val));
+    LOG_INF("Trackball settings saved to NVS (speed=%d, scrl=%d, am_en=%d, accel=%d, smth=%d, rot=%d deg)",
+            g_tb.speed_level, g_tb.scroll_level, am_val, accel_val, smth_val, g_tb.rotation_angle);
 }
 
 static void schedule_settings_save(void)
@@ -341,14 +369,47 @@ void paw3204_control_on_motion(int8_t dx, int8_t dy)
 /* --- Pointer Speed & Motion Calculation --- */
 void paw3204_control_calculate_motion(int dx, int dy, int *out_dx, int *out_dy)
 {
+    if (dx == 0 && dy == 0) {
+        *out_dx = 0;
+        *out_dy = 0;
+        return;
+    }
+
+    // Direction reversal detection: clear residual fractional accumulator to prevent overshoot
+    if ((dx > 0 && s_motion_x_accum < 0) || (dx < 0 && s_motion_x_accum > 0)) {
+        s_motion_x_accum = 0;
+    }
+    if ((dy > 0 && s_motion_y_accum < 0) || (dy < 0 && s_motion_y_accum > 0)) {
+        s_motion_y_accum = 0;
+    }
+
+    // Sniper Mode: ultra-fine precision with fractional accumulation (SNIPER_SPEED_DIV = 6)
     if (g_tb.sniper_active) {
-        int f_dx = dx / SNIPER_SPEED_DIV;
-        int f_dy = dy / SNIPER_SPEED_DIV;
-        if (f_dx == 0 && dx != 0) f_dx = (dx > 0) ? 1 : -1;
-        if (f_dy == 0 && dy != 0) f_dy = (dy > 0) ? 1 : -1;
+        s_motion_x_accum += (dx * MOTION_SCALE) / SNIPER_SPEED_DIV;
+        s_motion_y_accum += (dy * MOTION_SCALE) / SNIPER_SPEED_DIV;
+
+        int f_dx = s_motion_x_accum / MOTION_SCALE;
+        int f_dy = s_motion_y_accum / MOTION_SCALE;
+        s_motion_x_accum -= f_dx * MOTION_SCALE;
+        s_motion_y_accum -= f_dy * MOTION_SCALE;
+
         *out_dx = f_dx;
         *out_dy = f_dy;
         return;
+    }
+
+    // Optional Soft Smoothing (EMA Filter) for low-speed micro-jitter suppression
+    if (g_tb.smoothing_enabled) {
+        int v_raw = abs(dx) > abs(dy) ? abs(dx) : abs(dy);
+        if (v_raw <= 4) {
+            // Apply EMA: 75% current + 25% history (scaled by 1000)
+            s_ema_x = (dx * 750) + (s_ema_x * 250 / 1000);
+            s_ema_y = (dy * 750) + (s_ema_y * 250 / 1000);
+        } else {
+            // High-speed bypass: track instantly without latency
+            s_ema_x = dx * 1000;
+            s_ema_y = dy * 1000;
+        }
     }
 
     uint8_t lvl = g_tb.speed_level;
@@ -358,12 +419,8 @@ void paw3204_control_calculate_motion(int dx, int dy, int *out_dx, int *out_dy)
     int num = s_speed_table[lvl - 1].num;
     int den = s_speed_table[lvl - 1].den;
 
-    // Smooth Quadratic Acceleration Curve
-    // Multiplier varies continuously based on selected accel_level (1 to 5):
-    //   v <= 1: 0.60x (micro-precision)
-    //   v == 2: 0.80x (micro-precision)
-    //   v == 3: 1.00x (linear baseline)
-    //   v >= 4: 1.00x + (k_coeff/1000) * (v - 3)^2, capped at max_factor
+    // Acceleration Factor (scaled in 1/1000th)
+    int factor = 1000; // 1.00x baseline
     if (g_tb.acceleration_enabled) {
         uint8_t a_lvl = g_tb.accel_level;
         if (a_lvl < MIN_ACCEL_LEVEL || a_lvl > MAX_ACCEL_LEVEL) {
@@ -372,32 +429,51 @@ void paw3204_control_calculate_motion(int dx, int dy, int *out_dx, int *out_dy)
         const struct tb_accel_profile *prof = &s_accel_table[a_lvl - 1];
 
         int v = abs(dx) > abs(dy) ? abs(dx) : abs(dy);
-        int factor = 1000; // base 1.0x in 1/1000th scale
-
         if (v <= 1) {
-            factor = 600;  // 0.60x
+            factor = 600;  // 0.60x micro-precision
         } else if (v == 2) {
-            factor = 800;  // 0.80x
+            factor = 800;  // 0.80x micro-precision
         } else {
             int diff = v - 3;
             factor = 1000 + prof->k_coeff * diff * diff;
             if (factor > prof->max_factor) {
-                factor = prof->max_factor; // Cap at profile maximum boost
+                factor = prof->max_factor;
             }
         }
-
-        num = num * factor;
-        den = den * 1000;
     }
 
-    int f_dx = (dx * num) / den;
-    int f_dy = (dy * num) / den;
+    // High-precision motion delta calculation with fractional accumulator
+    int delta_x_scaled;
+    int delta_y_scaled;
 
-    if (f_dx == 0 && dx != 0) f_dx = (dx > 0) ? 1 : -1;
-    if (f_dy == 0 && dy != 0) f_dy = (dy > 0) ? 1 : -1;
+    if (g_tb.smoothing_enabled && (abs(dx) <= 4 && abs(dy) <= 4)) {
+        // s_ema_x is already scaled by 1000
+        delta_x_scaled = (s_ema_x * num / den * factor) / 1000;
+        delta_y_scaled = (s_ema_y * num / den * factor) / 1000;
+    } else {
+        delta_x_scaled = (dx * num * factor) / den;
+        delta_y_scaled = (dy * num * factor) / den;
+    }
+
+    s_motion_x_accum += delta_x_scaled;
+    s_motion_y_accum += delta_y_scaled;
+
+    int f_dx = s_motion_x_accum / MOTION_SCALE;
+    int f_dy = s_motion_y_accum / MOTION_SCALE;
+
+    s_motion_x_accum -= f_dx * MOTION_SCALE;
+    s_motion_y_accum -= f_dy * MOTION_SCALE;
 
     *out_dx = f_dx;
     *out_dy = f_dy;
+}
+
+void paw3204_control_clear_accum(void)
+{
+    s_motion_x_accum = 0;
+    s_motion_y_accum = 0;
+    s_ema_x = 0;
+    s_ema_y = 0;
 }
 
 int paw3204_control_get_effective_div(int8_t dx, int8_t dy)
@@ -580,6 +656,26 @@ void paw3204_control_accel_reset(void)
 uint8_t paw3204_control_get_accel_level(void)
 {
     return g_tb.accel_level;
+}
+
+/* --- Dynamic Soft Smoothing (EMA Filter) Control --- */
+void paw3204_control_toggle_smoothing(void)
+{
+    g_tb.smoothing_enabled = !g_tb.smoothing_enabled;
+    s_ema_x = 0;
+    s_ema_y = 0;
+    s_motion_x_accum = 0;
+    s_motion_y_accum = 0;
+    LOG_INF("Trackball smoothing toggled -> %s", g_tb.smoothing_enabled ? "ON" : "OFF");
+#if IS_ENABLED(CONFIG_KUGEL_INDICATOR)
+    kugel_indicator_show_smoothing(g_tb.smoothing_enabled);
+#endif
+    schedule_settings_save();
+}
+
+bool paw3204_control_is_smoothing_enabled(void)
+{
+    return g_tb.smoothing_enabled;
 }
 
 /* --- Dynamic Rotation Angle Control --- */

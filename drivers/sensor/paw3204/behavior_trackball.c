@@ -72,6 +72,9 @@ static int on_keymap_binding_pressed(struct zmk_behavior_binding *binding,
     case TB_ACCEL_RES:
         paw3204_control_accel_reset();
         break;
+    case TB_SMOOTH_TOG:
+        paw3204_control_toggle_smoothing();
+        break;
     default:
         LOG_WRN("Unknown trackball command: %d", binding->param1);
         return -ENOTSUP;

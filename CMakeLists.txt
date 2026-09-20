@@ -5,6 +5,7 @@ zephyr_library()
 
 zephyr_include_directories(include)
 zephyr_include_directories(${ZEPHYR_BASE}/../zmk/app/include)
+zephyr_include_directories(drivers/indicator)
 
 if(CONFIG_PAW3204)
     zephyr_library_sources(drivers/sensor/paw3204/paw3204.c)
