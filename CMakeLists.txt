@@ -6,12 +6,6 @@ zephyr_library()
 zephyr_include_directories(include)
 zephyr_include_directories(${ZEPHYR_BASE}/../zmk/app/include)
 zephyr_include_directories(drivers/indicator)
-zephyr_include_directories(drivers/trackball)
-
-if(CONFIG_TRACKBALL_CONTROL)
-    zephyr_library_sources(drivers/trackball/trackball_control.c)
-    zephyr_library_sources(drivers/trackball/behavior_trackball.c)
-endif()
 
 if(CONFIG_PAW3204)
     zephyr_library_sources(drivers/sensor/paw3204/paw3204.c)

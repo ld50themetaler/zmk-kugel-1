@@ -6,6 +6,8 @@ manifest:
       url-base: https://github.com/sekigon-gonnoc
     - name: prospector
       url-base: https://github.com/t-ogura
+    - name: ld50themetaler
+      url-base: https://github.com/ld50themetaler
   projects:
     - name: zmk
       remote: zmkfirmware
@@ -14,5 +16,8 @@ manifest:
     - name: prospector-zmk-module
       remote: prospector
       revision: v2.2.2
+    - name: zmk-trackball-control
+      remote: ld50themetaler
+      revision: main
   self:
     path: config
