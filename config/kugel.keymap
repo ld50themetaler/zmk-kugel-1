@@ -16,7 +16,7 @@
 #define ADJUST  3
 #define MOUSE   4
 #define SNIPE   5
-#define LAYER_6 6
+#define SCROLL  6
 #define LAYER_7 7
 
 #define TB_SPD_UP       1
@@ -41,6 +41,10 @@
 #define IND_BAT         2
 #define IND_ALL         3
 #define IND_AM_LED      4
+
+&lt {
+    quick-tap-ms = <150>;
+};
 
 / {
     behaviors {
@@ -254,6 +258,52 @@
         };
     };
 
+    runtime_combo_defaults {
+        compatible = "cormoran,runtime-combo-defaults";
+
+        combo_right_click {
+            slot = <0>;
+            key-positions = <27 28>;
+            bindings = <&mkp RCLK>;
+            display-name = "右クリック";
+        };
+
+        combo_left_click {
+            slot = <1>;
+            key-positions = <28 29>;
+            bindings = <&mkp LCLK>;
+            display-name = "左クリック";
+        };
+
+        combo_middle_click {
+            slot = <2>;
+            key-positions = <28 30>;
+            bindings = <&mkp MCLK>;
+            display-name = "ホイール";
+        };
+
+        combo_right_left_click {
+            slot = <3>;
+            key-positions = <32 33>;
+            bindings = <&mkp LCLK>;
+            display-name = "右手 左クリック";
+        };
+
+        combo_right_right_click {
+            slot = <4>;
+            key-positions = <33 34>;
+            bindings = <&mkp RCLK>;
+            display-name = "右手 右クリック";
+        };
+
+        combo_right_middle_click {
+            slot = <5>;
+            key-positions = <31 33>;
+            bindings = <&mkp MCLK>;
+            display-name = "右手 ホイール";
+        };
+    };
+
     keymap {
         compatible = "zmk,keymap";
 
@@ -262,7 +312,7 @@
             bindings = <
 &mt LGUI ESC   &kp SINGLE_QUOTE        &lt 5 COMMA  &lt 4 PERIOD     &kp P            &kp Y      &mkp MB1      &kp F  &kp G        &kp C  &kp R  &kp L      &kp SLASH
 &mt LCTRL TAB  &kp A                   &kp O        &mt LCTRL E      &kp U            &kp I      &kp D         &kp H  &mt RCTRL T  &kp N  &kp S  &kp MINUS
-&kp LSHFT      &kp SEMICOLON           &kp Q        &kp J            &kp K            &kp X      &kp B         &kp M  &kp W        &kp V  &kp Z
+&kp LSHFT      &kp SEMICOLON           &lt SCROLL Q &kp J            &kp K            &kp X      &kp B         &kp M  &kp W        &lt SCROLL V &kp Z
 &mo 4          &mt LEFT_ALT BACKSPACE  &mo 1        &mt LSHFT SPACE  &mt RCTRL ENTER  &mo RAISE  &mt RALT TAB
             >;
         };
@@ -317,8 +367,8 @@
             >;
         };
 
-        layer_6 {
-            display-name = "Layer 6";
+        scroll_layer {
+            display-name = "Scroll";
             bindings = <
 &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
 &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans

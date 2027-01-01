@@ -155,6 +155,7 @@ struct tb_control_state {
     bool automouse_active;
     bool sniper_active;
     bool scroll_mode;
+    bool scroll_layer_active;
     bool scroll_axis_lock;
     bool acceleration_enabled;
     bool smoothing_enabled;
@@ -172,6 +173,7 @@ static struct tb_control_state g_tb = {
     .automouse_active = false,
     .sniper_active = false,
     .scroll_mode = false,
+    .scroll_layer_active = false,
     .scroll_axis_lock = true,
     .acceleration_enabled = true,
     .smoothing_enabled = false,
@@ -503,7 +505,7 @@ bool paw3204_control_is_sniper_active(void)
 
 bool paw3204_control_is_scroll_mode(void)
 {
-    return g_tb.scroll_mode;
+    return g_tb.scroll_mode || g_tb.scroll_layer_active;
 }
 
 void paw3204_control_set_scroll_mode(bool enable)
@@ -904,6 +906,11 @@ static int layer_state_listener(const zmk_event_t *eh)
     if (ev->layer == SNIPE_LAYER_ID) {
         g_tb.sniper_active = ev->state;
         LOG_INF("Sniper mode %s", g_tb.sniper_active ? "ACTIVATED" : "DEACTIVATED");
+    }
+
+    if (ev->layer == SCROLL_LAYER_ID) {
+        g_tb.scroll_layer_active = ev->state;
+        LOG_INF("Scroll layer %s", g_tb.scroll_layer_active ? "ACTIVATED" : "DEACTIVATED");
     }
 
     return ZMK_EV_EVENT_BUBBLE;

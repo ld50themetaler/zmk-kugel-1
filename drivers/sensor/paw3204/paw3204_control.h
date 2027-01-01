@@ -17,6 +17,7 @@ extern "C" {
 // Layer IDs (must match kugel.keymap)
 #define MOUSE_LAYER_ID 4
 #define SNIPE_LAYER_ID 5
+#define SCROLL_LAYER_ID 6
 
 // Initialization
 void paw3204_control_init(void);
