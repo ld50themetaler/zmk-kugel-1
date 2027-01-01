@@ -11,55 +11,55 @@ manifest:
   projects:
     - name: zmk
       remote: cormoran
-      revision: main+dya
+      revision: 6a60b90ffc776e5552dc86c19c4dc66b0e131753
       import: app/west.yml
     - name: prospector-zmk-module
       remote: prospector
       revision: v2.2.3
     - name: zmk-feature-custom-settings
       remote: cormoran
-      revision: main
+      revision: 050c2b736e8bac74c3db14619a4c3f8f1a55d4f4
     - name: zmk-module-ble-management
       remote: cormoran
-      revision: main
+      revision: 57738cc4fc6ba80e82a7ac57741a0339cb186cd4
     - name: zmk-module-battery-history
       remote: cormoran
-      revision: main
+      revision: 307755dd2ad4d320e14de162e8e5ef018f29d929
     - name: zmk-module-settings-rpc
       remote: cormoran
-      revision: main
+      revision: 78f86df9e6c5edaf57bef3ccbd7f360cfdf49291
     - name: zmk-feature-runtime-combo
       remote: cormoran
-      revision: main
+      revision: 05eb97b1cc6f8833cb6ef7f56bd6e84f18990b96
     - name: zmk-feature-runtime-macro
       remote: cormoran
-      revision: main
+      revision: f8a15d176b9caec3c279c637463faa9ba8056f6d
     - name: zmk-feature-runtime-tapdance
       remote: cormoran
-      revision: main
+      revision: e1f0fa2c8b0d72434e2277e07e7dddb4ce071ce8
     - name: zmk-feature-input-stream
       remote: cormoran
-      revision: main
+      revision: aeb015908a42a7615ccdccc7feb3a10d23132a71
     - name: zmk-feature-module-physical-layout
       remote: cormoran
-      revision: main
+      revision: 4f18de45dc27820725d267916b4cdacc0e0b6cf9
     - name: zmk-feature-fast-keymap
       remote: cormoran
-      revision: main
+      revision: 21d9af3c2ad694f823ad007b361b091c1e366eee
     - name: zmk-feature-default-layer
       remote: cormoran
-      revision: codex/custom-rpc-rewrite
+      revision: b25cb5b324da2d9bbc84e1877c775f5b2b7c6845
     - name: zmk-feature-os-detection
       remote: cormoran
-      revision: main
+      revision: 3052679f645b8fc1997275c2eaa6b86bdd55ca01
     - name: zmk-feature-device-info
       remote: cormoran
-      revision: main
+      revision: 8cedd2dd9f04e19ea5a17b94914dd47a09d8db11
     - name: zmk-feature-kscan-diagnostics
       remote: cormoran
-      revision: main
+      revision: 1432f7fe0cfe903cd7d3c9931ae6bd6f2e1f328e
     - name: zmk-feature-watchdog
       remote: cormoran
-      revision: main
+      revision: ac442b55797c05234e0dd12f7a5718959aa35840
   self:
     path: config
