@@ -22,6 +22,13 @@
 #include "kugel_indicator.h"
 #endif
 
+#if IS_ENABLED(CONFIG_ZMK_CUSTOM_SETTINGS)
+extern void kugel_dya_settings_push_tb(void);
+static inline void notify_dya_tb_changed(void) { kugel_dya_settings_push_tb(); }
+#else
+static inline void notify_dya_tb_changed(void) {}
+#endif
+
 LOG_MODULE_REGISTER(paw3204_control, LOG_LEVEL_INF);
 
 // Default Configuration Constants
@@ -516,6 +523,7 @@ void paw3204_control_speed_up(void)
         g_tb.speed_level--;
         LOG_INF("Trackball speed increased -> Level %d", g_tb.speed_level);
         schedule_settings_save();
+        notify_dya_tb_changed();
     }
 }
 
@@ -525,6 +533,24 @@ void paw3204_control_speed_down(void)
         g_tb.speed_level++;
         LOG_INF("Trackball speed decreased -> Level %d", g_tb.speed_level);
         schedule_settings_save();
+        notify_dya_tb_changed();
+    }
+}
+
+void paw3204_control_set_speed_level(uint8_t level, bool persist)
+{
+    if (level < 1) {
+        level = 1;
+    } else if (level > MAX_SPEED_LEVEL) {
+        level = MAX_SPEED_LEVEL;
+    }
+    if (g_tb.speed_level != level) {
+        g_tb.speed_level = level;
+        paw3204_control_clear_accum();
+        LOG_INF("Trackball speed set -> Level %d", g_tb.speed_level);
+        if (persist) {
+            schedule_settings_save();
+        }
     }
 }
 
@@ -540,6 +566,7 @@ void paw3204_control_scroll_speed_up(void)
         LOG_INF("Scroll sensitivity increased -> Level %d (div %d)",
                 g_tb.scroll_level, s_scroll_div_table[g_tb.scroll_level - 1]);
         schedule_settings_save();
+        notify_dya_tb_changed();
     }
 }
 
@@ -550,6 +577,24 @@ void paw3204_control_scroll_speed_down(void)
         LOG_INF("Scroll sensitivity decreased -> Level %d (div %d)",
                 g_tb.scroll_level, s_scroll_div_table[g_tb.scroll_level - 1]);
         schedule_settings_save();
+        notify_dya_tb_changed();
+    }
+}
+
+void paw3204_control_set_scroll_level(uint8_t level, bool persist)
+{
+    if (level < 1) {
+        level = 1;
+    } else if (level > MAX_SCROLL_LEVEL) {
+        level = MAX_SCROLL_LEVEL;
+    }
+    if (g_tb.scroll_level != level) {
+        g_tb.scroll_level = level;
+        LOG_INF("Scroll sensitivity set -> Level %d (div %d)",
+                g_tb.scroll_level, s_scroll_div_table[g_tb.scroll_level - 1]);
+        if (persist) {
+            schedule_settings_save();
+        }
     }
 }
 
@@ -560,7 +605,13 @@ uint8_t paw3204_control_get_scroll_level(void)
 
 void paw3204_control_toggle_automouse(void)
 {
-    g_tb.automouse_enabled = !g_tb.automouse_enabled;
+    paw3204_control_set_automouse_enabled(!g_tb.automouse_enabled, true);
+    notify_dya_tb_changed();
+}
+
+void paw3204_control_set_automouse_enabled(bool enabled, bool persist)
+{
+    g_tb.automouse_enabled = enabled;
     if (!g_tb.automouse_enabled && g_tb.automouse_active) {
         g_tb.automouse_active = false;
         k_work_cancel_delayable(&g_tb.automouse_timeout_work);
@@ -568,8 +619,10 @@ void paw3204_control_toggle_automouse(void)
             zmk_keymap_layer_deactivate(MOUSE_LAYER_ID, false);
         }
     }
-    LOG_INF("Auto-Mouse toggled: %d", g_tb.automouse_enabled);
-    schedule_settings_save();
+    LOG_INF("Auto-Mouse set: %d", g_tb.automouse_enabled);
+    if (persist) {
+        schedule_settings_save();
+    }
 }
 
 bool paw3204_control_is_automouse_enabled(void)
@@ -583,6 +636,7 @@ void paw3204_control_automouse_time_up(void)
         g_tb.automouse_timeout_ms += AUTOMOUSE_TIMEOUT_STEP_MS;
         LOG_INF("Auto-Mouse timeout increased -> %d ms", g_tb.automouse_timeout_ms);
         schedule_settings_save();
+        notify_dya_tb_changed();
     }
 }
 
@@ -592,6 +646,7 @@ void paw3204_control_automouse_time_down(void)
         g_tb.automouse_timeout_ms -= AUTOMOUSE_TIMEOUT_STEP_MS;
         LOG_INF("Auto-Mouse timeout decreased -> %d ms", g_tb.automouse_timeout_ms);
         schedule_settings_save();
+        notify_dya_tb_changed();
     }
 }
 
@@ -600,6 +655,23 @@ void paw3204_control_automouse_time_reset(void)
     g_tb.automouse_timeout_ms = DEFAULT_AUTOMOUSE_TIMEOUT_MS;
     LOG_INF("Auto-Mouse timeout RESET -> %d ms", g_tb.automouse_timeout_ms);
     schedule_settings_save();
+    notify_dya_tb_changed();
+}
+
+void paw3204_control_set_automouse_time(uint16_t ms, bool persist)
+{
+    if (ms < MIN_AUTOMOUSE_TIMEOUT_MS) {
+        ms = MIN_AUTOMOUSE_TIMEOUT_MS;
+    } else if (ms > MAX_AUTOMOUSE_TIMEOUT_MS) {
+        ms = MAX_AUTOMOUSE_TIMEOUT_MS;
+    }
+    if (g_tb.automouse_timeout_ms != ms) {
+        g_tb.automouse_timeout_ms = ms;
+        LOG_INF("Auto-Mouse timeout set -> %d ms", g_tb.automouse_timeout_ms);
+        if (persist) {
+            schedule_settings_save();
+        }
+    }
 }
 
 uint16_t paw3204_control_get_automouse_time(void)
@@ -612,6 +684,18 @@ void paw3204_control_toggle_acceleration(void)
     g_tb.acceleration_enabled = !g_tb.acceleration_enabled;
     LOG_INF("Trackball acceleration toggled: %d", g_tb.acceleration_enabled);
     schedule_settings_save();
+    notify_dya_tb_changed();
+}
+
+void paw3204_control_set_acceleration_enabled(bool enabled, bool persist)
+{
+    if (g_tb.acceleration_enabled != enabled) {
+        g_tb.acceleration_enabled = enabled;
+        LOG_INF("Trackball acceleration set: %d", g_tb.acceleration_enabled);
+        if (persist) {
+            schedule_settings_save();
+        }
+    }
 }
 
 bool paw3204_control_is_acceleration_enabled(void)
@@ -629,6 +713,7 @@ void paw3204_control_accel_up(void)
             g_tb.accel_level, s_accel_table[g_tb.accel_level - 1].k_coeff,
             (double)s_accel_table[g_tb.accel_level - 1].max_factor / 1000.0);
     schedule_settings_save();
+    notify_dya_tb_changed();
 }
 
 void paw3204_control_accel_down(void)
@@ -641,6 +726,7 @@ void paw3204_control_accel_down(void)
             g_tb.accel_level, s_accel_table[g_tb.accel_level - 1].k_coeff,
             (double)s_accel_table[g_tb.accel_level - 1].max_factor / 1000.0);
     schedule_settings_save();
+    notify_dya_tb_changed();
 }
 
 void paw3204_control_accel_reset(void)
@@ -651,6 +737,23 @@ void paw3204_control_accel_reset(void)
             g_tb.accel_level, s_accel_table[g_tb.accel_level - 1].k_coeff,
             (double)s_accel_table[g_tb.accel_level - 1].max_factor / 1000.0);
     schedule_settings_save();
+    notify_dya_tb_changed();
+}
+
+void paw3204_control_set_accel_level(uint8_t level, bool persist)
+{
+    if (level < MIN_ACCEL_LEVEL) {
+        level = MIN_ACCEL_LEVEL;
+    } else if (level > MAX_ACCEL_LEVEL) {
+        level = MAX_ACCEL_LEVEL;
+    }
+    if (g_tb.accel_level != level) {
+        g_tb.accel_level = level;
+        LOG_INF("Trackball acceleration level set -> %d", g_tb.accel_level);
+        if (persist) {
+            schedule_settings_save();
+        }
+    }
 }
 
 uint8_t paw3204_control_get_accel_level(void)
@@ -671,6 +774,19 @@ void paw3204_control_toggle_smoothing(void)
     kugel_indicator_show_smoothing(g_tb.smoothing_enabled);
 #endif
     schedule_settings_save();
+    notify_dya_tb_changed();
+}
+
+void paw3204_control_set_smoothing_enabled(bool enabled, bool persist)
+{
+    if (g_tb.smoothing_enabled != enabled) {
+        g_tb.smoothing_enabled = enabled;
+        paw3204_control_clear_accum();
+        LOG_INF("Trackball smoothing set -> %s", g_tb.smoothing_enabled ? "ON" : "OFF");
+        if (persist) {
+            schedule_settings_save();
+        }
+    }
 }
 
 bool paw3204_control_is_smoothing_enabled(void)
@@ -687,6 +803,7 @@ void paw3204_control_rotate_cw(void)
         s_rot_y_accum = 0;
         LOG_INF("Trackball rotation angle -> %d deg (CW)", g_tb.rotation_angle);
         schedule_settings_save();
+        notify_dya_tb_changed();
     }
 }
 
@@ -698,6 +815,7 @@ void paw3204_control_rotate_ccw(void)
         s_rot_y_accum = 0;
         LOG_INF("Trackball rotation angle -> %d deg (CCW)", g_tb.rotation_angle);
         schedule_settings_save();
+        notify_dya_tb_changed();
     }
 }
 
@@ -708,6 +826,27 @@ void paw3204_control_rotate_reset(void)
     s_rot_y_accum = 0;
     LOG_INF("Trackball rotation angle RESET -> 0 deg");
     schedule_settings_save();
+    notify_dya_tb_changed();
+}
+
+void paw3204_control_set_rotation_angle(int16_t angle_deg, bool persist)
+{
+    if (angle_deg < MIN_ROTATION_ANGLE) {
+        angle_deg = MIN_ROTATION_ANGLE;
+    } else if (angle_deg > MAX_ROTATION_ANGLE) {
+        angle_deg = MAX_ROTATION_ANGLE;
+    }
+    /* Snap to nearest 10-degree step matching s_rot_table */
+    int16_t snapped = (int16_t)(((angle_deg >= 0) ? (angle_deg + 5) : (angle_deg - 5)) / ROTATION_STEP_DEG) * ROTATION_STEP_DEG;
+    if (g_tb.rotation_angle != snapped) {
+        g_tb.rotation_angle = snapped;
+        s_rot_x_accum = 0;
+        s_rot_y_accum = 0;
+        LOG_INF("Trackball rotation angle set -> %d deg", g_tb.rotation_angle);
+        if (persist) {
+            schedule_settings_save();
+        }
+    }
 }
 
 int16_t paw3204_control_get_rotation_angle(void)

@@ -27,6 +27,13 @@
 
 #include "kugel_indicator.h"
 
+#if IS_ENABLED(CONFIG_ZMK_CUSTOM_SETTINGS)
+extern void kugel_dya_settings_push_led(void);
+static inline void notify_dya_led_changed(void) { kugel_dya_settings_push_led(); }
+#else
+static inline void notify_dya_led_changed(void) {}
+#endif
+
 LOG_MODULE_REGISTER(kugel_indicator, CONFIG_ZMK_LOG_LEVEL);
 
 #define LED_NODE DT_ALIAS(led0)
@@ -264,6 +271,33 @@ void kugel_indicator_cycle_am_led_mode(void)
         g_preview_active = true;
         g_preview_cycles_left = BREATHE_TOTAL_STEPS;
         start_am_pwm();
+    }
+
+    notify_dya_led_changed();
+}
+
+void kugel_indicator_set_am_led_mode(uint8_t mode, bool persist)
+{
+    if (mode >= AM_LED_MODE_COUNT) {
+        mode = AM_LED_DIM;
+    }
+    if (g_am_led_mode == mode) {
+        return;
+    }
+    g_am_led_mode = mode;
+    LOG_INF("Auto-Mouse LED Mode set -> %d", g_am_led_mode);
+
+#if IS_ENABLED(CONFIG_SETTINGS)
+    if (persist) {
+        settings_save_one("ind/am_led", &g_am_led_mode, sizeof(g_am_led_mode));
+    }
+#endif
+
+    if (g_mouse_layer_active) {
+        stop_am_pwm();
+        if (g_am_led_mode != AM_LED_OFF) {
+            start_am_pwm();
+        }
     }
 }
 
