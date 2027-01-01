@@ -298,13 +298,13 @@ static int paw3204_pm_action(const struct device *dev, enum pm_device_action act
 	case PM_DEVICE_ACTION_SUSPEND:
 		k_work_cancel_delayable(&data->poll_work);
 		if (cfg->pow_gpio.port != NULL && gpio_is_ready_dt(&cfg->pow_gpio)) {
-			gpio_pin_set_dt(&cfg->pow_gpio, 1); // Power OFF (Active LOW)
+			gpio_pin_set_dt(&cfg->pow_gpio, 0); // logical inactive = physical HIGH = Power OFF
 		}
 		LOG_INF("PAW3204 suspended, power OFF");
 		break;
 	case PM_DEVICE_ACTION_RESUME:
 		if (cfg->pow_gpio.port != NULL && gpio_is_ready_dt(&cfg->pow_gpio)) {
-			gpio_pin_set_dt(&cfg->pow_gpio, 0); // Power ON (Active LOW)
+			gpio_pin_set_dt(&cfg->pow_gpio, 1); // logical active = physical LOW = Power ON
 			k_msleep(50);
 		}
 		paw3204_write_reg(cfg, 0x00, 0xFF);

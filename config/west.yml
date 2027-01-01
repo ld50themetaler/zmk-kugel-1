@@ -13,6 +13,6 @@ manifest:
       import: app/west.yml
     - name: prospector-zmk-module
       remote: prospector
-      revision: v2.2.2
+      revision: v2.2.3
   self:
     path: config
