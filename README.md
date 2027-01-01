@@ -3,10 +3,10 @@
 Kugel-1 自作キーボード用の **BLE Micro Pro (BMP)** 専用 ZMK Firmware リポジトリです。  
 Bluetooth Low Energy (BLE) および USB で動作し、**ZMK Studio** によるグラフィカルなキーマップ変更、**Prospector Scanner** による外付けステータス表示、単三乾電池のバッテリー残量監視、スマートな PCB LED インジケーター、トラックボールの10度刻み角度調整＆NVS永続化など、自作キーボードならではの高度な機能に完全対応しています。
 
-キーマップは **ZMK Studio** と **Keymap Editor** の両方で編集できます。  
+キーマップは **ZMK Studio** / **DYA Studio** と **Keymap Editor** で編集できます。トラックボールの各種設定も DYA Studio から変更・同期できます。  
 最新の安定版ファームウェアは [Releases](https://github.com/ld50themetaler/zmk-kugel-1/releases) からダウンロードできます。
 
-**ブランチについて**: `main` が安定版、`dev` が検証版（ディープスリープ有効化、DYA Studio対応、Torabo-tsuki互換コンボ、Q/V長押しスクロールレイヤー）です。devの内容は安定稼働を確認してからmainへ統合します。
+**ブランチについて**: `main` が安定版、`dev` が検証版です。新しい機能はdevで確認してからmainへ統合します。
 
 ---
 
@@ -56,9 +56,15 @@ Bluetooth Low Energy (BLE) および USB で動作し、**ZMK Studio** による
   - 🔄 **BLEプロファイル切り替え連動**: `&bt BT_SEL 0`〜`4` 押下時にも、自動的に切り替え先スロット番号分 LED が点滅フィードバック
 - **Prospector Scanner ステータス表示連携**:
   - `prospector-zmk-module` により、BLE Advertisement 経由で外付けディスプレイ端末（Prospector Scanner）へキーボード名、レイヤー、プロファイル、バッテリー残量、WPM などをリアルタイム配信
-- **ZMK Studio 完全対応**:
+- **ZMK Studio / DYA Studio 完全対応**:
   - 実機のエルゴノミクス曲線を 1:1 で再現した物理キーレイアウト定義 (`key_physical_attrs`)
   - USB / BLE 双方でのリアルタイムかつグラフィカルなキーマップ変更に対応
+  - **DYA Studio**（cormoran氏の `main+dya` フォーク＋各種モジュール）により、ランタイムコンボ／マクロ／タップダンス等の編集に対応
+  - トラックボール設定9項目（速度・スクロール感度・加速ON/OFFと強さ・スムージング・角度・オートマウスON/OFFと持続時間・LEDモード）を `kugel_tb` カスタム設定として双方向同期（Adjustレイヤーでの変更もStudio側へ反映、NVS永続化）
+- **Torabo-tsuki互換マウスクリックコンボ**:
+  - 左右クリック／ホイールクリックのコンボ6個を初期登録（DYA Studioで変更可能）
+- **ディープスリープ**:
+  - 15分無操作でディープスリープへ移行（`CONFIG_ZMK_SLEEP=y`、PAW3204の電源極性修正とLED消灯処理込み）
 
 ---
 
@@ -74,6 +80,7 @@ Bluetooth Low Energy (BLE) および USB で動作し、**ZMK Studio** による
 │   ├── Kconfig / Kconfig.ble_micro_pro / Kconfig.defconfig
 │   └── arduino_pro_micro_pins.dtsi / ble_micro_pro-pinctrl.dtsi
 ├── drivers/
+│   ├── kugel_dya_settings.c        # DYA Studio カスタム設定 (kugel_tb 9項目) 同期
 │   ├── kscan/
 │   │   └── kscan_kugel.c           # Kugel-1 MCP23S17 HAEN スキャンドライバ (完全タイマー駆動)
 │   ├── indicator/
@@ -102,7 +109,7 @@ Bluetooth Low Energy (BLE) および USB で動作し、**ZMK Studio** による
 │   ├── trackball.h                 # トラックボール操作用コマンド定義ヘッダー
 │   └── indicator.h                 # LEDインジケータ操作用コマンド定義ヘッダー
 ├── config/
-│   ├── west.yml                    # 外部モジュール管理 (ZMK main、Prospector v2.2.2)
+│   ├── west.yml                    # 外部モジュール管理 (cormoran ZMK main+dya、DYA系モジュール、Prospector v2.2.3)
 │   ├── kugel.keymap                # キーマップ定義（正本）
 │   ├── info.json / kugel.json      # Keymap Editor 用レイアウト定義
 │   └── boards/shields/kugel/
@@ -118,6 +125,7 @@ Bluetooth Low Energy (BLE) および USB で動作し、**ZMK Studio** による
 ├── build-local.bat                 # Windows 用ワンクリックビルドバッチ（汎用化済み）
 ├── build.yaml                      # ビルドマトリックス (ble_micro_pro)
 ├── CMakeLists.txt / Kconfig        # モジュールビルド設定
+├── LICENSE                         # MIT License
 └── zephyr/module.yml               # Zephyr モジュールエントリー
 ```
 
@@ -130,6 +138,7 @@ Bluetooth Low Energy (BLE) および USB で動作し、**ZMK Studio** による
   - 右手親指キーでのマウスクリック（`LCLK`, `RCLK`）
   - `.` キー長押しで **Layer 4 (Mouse)** へクイック移行
   - `,` キー長押しで **Layer 5 (Snipe)** へクイック移行
+  - `Q` / `V` キー長押しで **Layer 6 (Scroll)** へ移行（押している間トラックボールがスクロール）
 - **Layer 1: Lower**
   - F1〜F12・カーソル移動・Home/End/PageUp/PageDown など
 - **Layer 2: Raise**
@@ -159,7 +168,7 @@ Bluetooth Low Energy (BLE) および USB で動作し、**ZMK Studio** による
   - 進む / 戻る、スナイパー、スクロールトグルキーを配置
 - **Layer 5: Snipe**
   - 超低速・精密エイムモード（通常の 1/3 の速度）
-- **Layer 6: Scroll**（devのみ）
+- **Layer 6: Scroll**
   - `Q` / `V` 長押しで移行するトラックボールスクロールレイヤー
 - **Layer 7**
   - 全キー透過の予備レイヤー（ZMK Studio / Keymap Editorでの拡張用）
@@ -196,12 +205,20 @@ Bluetooth Low Energy (BLE) および USB で動作し、**ZMK Studio** による
 
 ## ⚠️ 電源管理とスリープに関する技術メモ (Known Issue / Memo)
 
-### ZMK Studio と `CONFIG_ZMK_SLEEP` の共存不具合について
-現在、Zephyr 4.1 ベースの ZMK main において、**ZMK Studio（`CONFIG_ZMK_STUDIO=y`）とディープスリープ（`CONFIG_ZMK_SLEEP=y`）を同時に有効にすると、スリープ移行時に電源管理（`pm.c` / `pm_device_slots`）のメモリ違反によりマイコンがハングアップしてキー復帰できなくなる不具合**（上流 GitHub Issues #3195, #3207）が存在します。
+### ディープスリープについて
+以前は、Zephyr 4.1 ベースの ZMK main において **ZMK Studio（`CONFIG_ZMK_STUDIO=y`）と
+ディープスリープ（`CONFIG_ZMK_SLEEP=y`）を同時に有効にすると、スリープ移行時に
+電源管理まわりでハングアップしてキー復帰できなくなる不具合**
+（上流 GitHub Issues #3195, #3207）があったため、ディープスリープをオフにして
+System ON 省電力アイドル待機（WFI）で運用していました。
 
-そのため、現在の本リポジトリでは安定運用のために **`CONFIG_ZMK_SLEEP=n`（ディープスリープオフ）** に設定し、**System ON 省電力アイドル待機（WFI）** で運用しています。なお、`dev` ブランチではディープスリープ有効化（15分）を検証中です。
-- **電池持ちへの影響**: アイドル待機（30秒放置で省電力モード・50msスキャン待機へ移行）でも、単三乾電池（エネループ等）1本で **日常使用で約 3 ヶ月、完全放置で約 5〜6 ヶ月** 動作します（旧 QMK ファームウェアと同等の運用形態です）。
-- **メリット**: スリープによる Bluetooth 切断や復帰遅延がなく、キーを押した瞬間に遅延ゼロ（1ミリ秒）で即座に入力されます。
+現在は PAW3204 の電源極性修正とスリープ時の LED 消灯処理を入れた上で
+**ディープスリープを有効化**しています（15分無操作で移行、
+`CONFIG_ZMK_IDLE_SLEEP_TIMEOUT=900000`）。
 
-### 将来のアップデート方針
-ZMK / Zephyr 上流で上記バグ（Issue #3195）が修正され、ZMK Studio とディープスリープの共存が安定動作するようになった段階で、`config/boards/shields/kugel/kugel.conf` の **`CONFIG_ZMK_SLEEP=y`** を再有効化する予定です。
+---
+
+## 📄 ライセンス
+
+[MIT License](LICENSE) です。依存する ZMK 本体および外部モジュールは
+それぞれのライセンスに従います。

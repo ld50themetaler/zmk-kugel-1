@@ -2,8 +2,11 @@ name: Build ZMK Firmware
 
 on:
   push:
+    branches:
+      - "**"
     paths:
       - ".github/workflows/build.yml"
+      - ".github/workflows/release.yml"
       - "boards/**"
       - "config/**"
       - "drivers/**"
