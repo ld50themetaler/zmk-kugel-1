@@ -3,6 +3,11 @@
 Kugel-1 自作キーボード用の **BLE Micro Pro (BMP)** 専用 ZMK Firmware リポジトリです。  
 Bluetooth Low Energy (BLE) および USB で動作し、**ZMK Studio** によるグラフィカルなキーマップ変更、**Prospector Scanner** による外付けステータス表示、単三乾電池のバッテリー残量監視、スマートな PCB LED インジケーター、トラックボールの10度刻み角度調整＆NVS永続化など、自作キーボードならではの高度な機能に完全対応しています。
 
+キーマップは **ZMK Studio** と **Keymap Editor** の両方で編集できます。  
+最新の安定版ファームウェアは [Releases](https://github.com/ld50themetaler/zmk-kugel-1/releases) からダウンロードできます。
+
+**ブランチについて**: `main` が安定版、`dev` が検証版（ディープスリープ有効化、DYA Studio対応、Torabo-tsuki互換コンボ、Q/V長押しスクロールレイヤー）です。devの内容は安定稼働を確認してからmainへ統合します。
+
 ---
 
 ## 🚀 ハードウェア構成と主な特徴
@@ -32,7 +37,7 @@ Bluetooth Low Energy (BLE) および USB で動作し、**ZMK Studio** による
     - 切り替え時に PCB LED が光って状態を即座に通知（**ON: 2回点滅「ピピッ」 / OFF: 1回短点滅「ピッ」**）
   - **ポインター加速度（Mouse Acceleration）**: 2次関数スムーズ加速の ON/OFF トグル対応
 - **単三乾電池（1本）バッテリー残量管理**:
-  - `zmk-feature-non-lipo-battery-management` 外部モジュールを統合
+  - リポジトリ内の `drivers/sensor/non_lipo_battery/` に内製化したドライバで監視（外部モジュール依存なし）
   - QMK 純正設定に合わせた電圧測定レンジ（800mV = 0%、1300mV = 100%）により、単三アルカリ乾電池および NiMH（エネループ）の正確な残量を Windows / OS の Bluetooth Battery Service (BAS) へリアルタイム報告
   - USB 接続時は保護回路による電圧降下を検出し、100%（外部電源駆動）としてスマートにフォールバック表示
 - **スマート PCB ステータス LED (D100 / P0.08)**:
@@ -62,10 +67,11 @@ Bluetooth Low Energy (BLE) および USB で動作し、**ZMK Studio** による
 ```
 .
 ├── boards/arm/ble_micro_pro/       # BLE Micro Pro ボード定義一式 (HWMv2)
-│   ├── board.cmake / board.yml
+│   ├── board.cmake / board.yml / pre_dt_board.cmake
+│   ├── ble_micro_pro.yml
 │   ├── ble_micro_pro_nrf52840.dts  # UART0解放・AIN3単三電池・GPIOアサイン
 │   ├── ble_micro_pro_nrf52840_defconfig
-│   ├── Kconfig.ble_micro_pro / Kconfig.defconfig
+│   ├── Kconfig / Kconfig.ble_micro_pro / Kconfig.defconfig
 │   └── arduino_pro_micro_pins.dtsi / ble_micro_pro-pinctrl.dtsi
 ├── drivers/
 │   ├── kscan/
@@ -75,15 +81,20 @@ Bluetooth Low Energy (BLE) および USB で動作し、**ZMK Studio** による
 │   │   ├── kugel_indicator.h
 │   │   └── behavior_indicator.c    # &ind カスタムビヘイビア実装
 │   └── sensor/
-│       └── paw3204/                # PAW3204 ドライバ・角度調整・加速・Behavior一式
-│           ├── paw3204.c / paw3204.h
-│           ├── paw3204_control.c / paw3204_control.h
-│           └── behavior_trackball.c
+│       ├── paw3204/                # PAW3204 ドライバ・角度調整・加速・Behavior一式
+│       │   ├── paw3204.c / paw3204.h
+│       │   ├── paw3204_control.c / paw3204_control.h
+│       │   └── behavior_trackball.c
+│       ├── non_lipo_battery/
+│       │   └── non_lipo_battery.c  # 単三電池監視ドライバ (内製化)
+│       └── adns7530/               # ADNS7530 ドライバ (現行ビルドでは未使用)
 ├── dts/bindings/
 │   ├── kscan/
 │   │   └── zmk,kscan-kugel.yaml    # Kscan DTS バインディング
 │   ├── sensor/
-│   │   └── bto,paw3204.yaml        # PAW3204 DTS バインディング
+│   │   ├── bto,paw3204.yaml        # PAW3204 DTS バインディング
+│   │   ├── zmk,non-lipo-battery.yaml # 単三電池監視 DTS バインディング
+│   │   └── adns,adns7530.yaml      # ADNS7530 DTS バインディング
 │   └── behaviors/
 │       ├── zmk,behavior-trackball.yaml # トラックボール制御 Behavior バインディング
 │       └── zmk,behavior-indicator.yaml # LEDインジケータ Behavior バインディング
@@ -91,15 +102,18 @@ Bluetooth Low Energy (BLE) および USB で動作し、**ZMK Studio** による
 │   ├── trackball.h                 # トラックボール操作用コマンド定義ヘッダー
 │   └── indicator.h                 # LEDインジケータ操作用コマンド定義ヘッダー
 ├── config/
-│   ├── west.yml                    # 外部モジュール管理 (non-lipo-battery, prospector)
+│   ├── west.yml                    # 外部モジュール管理 (ZMK main、Prospector v2.2.2)
+│   ├── kugel.keymap                # キーマップ定義（正本）
+│   ├── info.json / kugel.json      # Keymap Editor 用レイアウト定義
 │   └── boards/shields/kugel/
 │       ├── Kconfig.shield / Kconfig.defconfig
 │       ├── kugel.zmk.yml           # ZMK Studio レイアウト定義メタデータ
 │       ├── kugel.dtsi              # 物理レイアウト・ハードウェア接続定義
 │       ├── kugel.overlay           # ピンアサイン・SPIマッピング
-│       ├── kugel.conf              # Kconfig 設定 (BLE/Pointing/Studio/Battery/Prospector)
-│       └── kugel.keymap            # キーマップ定義（正本）
-├── .github/workflows/build.yml     # GitHub Actions 自動ビルドワークフロー
+│       └── kugel.conf              # Kconfig 設定 (BLE/Pointing/Studio/Battery/Prospector)
+├── .github/workflows/
+│   ├── build.yml                   # GitHub Actions 自動ビルドワークフロー
+│   └── release.yml                 # タグ push でリリース作成
 ├── build-local.sh                  # ローカル WSL + Docker ビルドスクリプト（ポータブル）
 ├── build-local.bat                 # Windows 用ワンクリックビルドバッチ（汎用化済み）
 ├── build.yaml                      # ビルドマトリックス (ble_micro_pro)
@@ -112,15 +126,14 @@ Bluetooth Low Energy (BLE) および USB で動作し、**ZMK Studio** による
 ## ⌨️ レイヤー構成
 
 - **Layer 0: Default**
-  - 基本英字入力（QWERTY）
+  - 基本英字入力（Dvorak配列）
   - 右手親指キーでのマウスクリック（`LCLK`, `RCLK`）
   - `.` キー長押しで **Layer 4 (Mouse)** へクイック移行
+  - `,` キー長押しで **Layer 5 (Snipe)** へクイック移行
 - **Layer 1: Lower**
-  - 数字・記号入力
-  - `N3` キー長押しで **Layer 5 (Snipe)** 超精密エイムモードへ移行
+  - F1〜F12・カーソル移動・Home/End/PageUp/PageDown など
 - **Layer 2: Raise**
-  - ファンクションキー（F1〜F12）・カーソル移動
-  - キー長押しでトラックボールスクロール
+  - 数字・記号入力
 - **Layer 3: Adjust**
   - **BLE プロファイル切り替え**: `&bt BT_SEL 0`〜`4`（切り替え時に該当プロファイル番号をLED自動点滅フィードバック）
   - **LED ステータスインジケータ**:
@@ -135,6 +148,7 @@ Bluetooth Low Energy (BLE) および USB で動作し、**ZMK Studio** による
     - 角度調整: `&tb TB_ROT_CW`（時計回り+10°） / `&tb TB_ROT_CCW`（反時計回り-10°） / `&tb TB_ROT_RES`（0°リセット）
     - オートマウス持続時間調整: `&tb TB_AM_TIME_UP`（+100ms延長） / `&tb TB_AM_TIME_DN`（-100ms短縮） / `&tb TB_AM_TIME_RES`（800msリセット）（調整範囲: 200ms〜3000ms）
     - 2次関数スムーズ加速ON/OFF: `&tb TB_ACCEL_TOG`
+    - 加速の強さ調整: `&tb_accel_up` / `&tb_accel_dn` / `&tb_accel_res`（5段階）
     - ソフトスムージングON/OFF: `&tb TB_SMOOTH_TOG`（ON: 2回点滅「ピピッ」 / OFF: 1回短点滅「ピッ」）
     - オートマウス有効/無効: `&tb TB_AM_TOG`
     - ※すべての設定値は NVS に自動永続化されます。
@@ -145,6 +159,8 @@ Bluetooth Low Energy (BLE) および USB で動作し、**ZMK Studio** による
   - 進む / 戻る、スナイパー、スクロールトグルキーを配置
 - **Layer 5: Snipe**
   - 超低速・精密エイムモード（通常の 1/3 の速度）
+- **Layer 6 / 7**
+  - 全キー透過の予備レイヤー（ZMK Studio / Keymap Editorでの拡張用）
 
 ---
 
@@ -181,7 +197,7 @@ Bluetooth Low Energy (BLE) および USB で動作し、**ZMK Studio** による
 ### ZMK Studio と `CONFIG_ZMK_SLEEP` の共存不具合について
 現在、Zephyr 4.1 ベースの ZMK main において、**ZMK Studio（`CONFIG_ZMK_STUDIO=y`）とディープスリープ（`CONFIG_ZMK_SLEEP=y`）を同時に有効にすると、スリープ移行時に電源管理（`pm.c` / `pm_device_slots`）のメモリ違反によりマイコンがハングアップしてキー復帰できなくなる不具合**（上流 GitHub Issues #3195, #3207）が存在します。
 
-そのため、現在の本リポジトリでは安定運用のために **`CONFIG_ZMK_SLEEP=n`（ディープスリープオフ）** に設定し、**System ON 省電力アイドル待機（WFI）** で運用しています。
+そのため、現在の本リポジトリでは安定運用のために **`CONFIG_ZMK_SLEEP=n`（ディープスリープオフ）** に設定し、**System ON 省電力アイドル待機（WFI）** で運用しています。なお、`dev` ブランチではディープスリープ有効化（15分）を検証中です。
 - **電池持ちへの影響**: アイドル待機（30秒放置で省電力モード・50msスキャン待機へ移行）でも、単三乾電池（エネループ等）1本で **日常使用で約 3 ヶ月、完全放置で約 5〜6 ヶ月** 動作します（旧 QMK ファームウェアと同等の運用形態です）。
 - **メリット**: スリープによる Bluetooth 切断や復帰遅延がなく、キーを押した瞬間に遅延ゼロ（1ミリ秒）で即座に入力されます。
 
