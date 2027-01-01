@@ -17,6 +17,7 @@ extern "C" {
 // Layer IDs (must match kugel.keymap)
 #define MOUSE_LAYER_ID 4
 #define SNIPE_LAYER_ID 5
+#define SCROLL_LAYER_ID 6
 
 // Initialization
 void paw3204_control_init(void);
@@ -70,6 +71,16 @@ void paw3204_control_rotate_motion(int in_dx, int in_dy, int *out_dx, int *out_d
 void paw3204_control_toggle_smoothing(void);
 bool paw3204_control_is_smoothing_enabled(void);
 void paw3204_control_clear_accum(void);
+
+// Direct setters (for DYA Studio Custom Settings sync)
+void paw3204_control_set_speed_level(uint8_t level, bool persist);
+void paw3204_control_set_scroll_level(uint8_t level, bool persist);
+void paw3204_control_set_acceleration_enabled(bool enabled, bool persist);
+void paw3204_control_set_accel_level(uint8_t level, bool persist);
+void paw3204_control_set_smoothing_enabled(bool enabled, bool persist);
+void paw3204_control_set_rotation_angle(int16_t angle_deg, bool persist);
+void paw3204_control_set_automouse_enabled(bool enabled, bool persist);
+void paw3204_control_set_automouse_time(uint16_t ms, bool persist);
 
 #ifdef __cplusplus
 }

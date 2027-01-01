@@ -338,6 +338,8 @@ static int kscan_kugel_pm_action(const struct device *dev, enum pm_device_action
 	switch (action) {
 	case PM_DEVICE_ACTION_SUSPEND:
 		k_work_cancel_delayable(&data->work);
+		k_work_cancel_delayable(&data->led_work);
+		bmp_led_set(data, false);
 
 		// 1. Configure row_gpio as INPUT with PULL_DOWN so 0V (GND) is retained during System OFF!
 		// Output driver turns off in System OFF, but input pull-down stays active to ground switches.

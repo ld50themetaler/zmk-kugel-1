@@ -38,6 +38,7 @@ struct paw3204_data {
 	const struct device *dev;
 	struct k_work_delayable poll_work;
 	bool scroll_mode;
+	bool was_in_scroll;
 	int speed_div;
 	int scroll_div;
 	int scroll_y_accum;
@@ -168,6 +169,13 @@ static void paw3204_poll(struct k_work *work)
 
 			bool in_scroll = data->scroll_mode || paw3204_control_is_scroll_mode();
 
+			if (in_scroll != data->was_in_scroll) {
+				data->scroll_x_accum = 0;
+				data->scroll_y_accum = 0;
+				paw3204_control_clear_accum();
+				data->was_in_scroll = in_scroll;
+			}
+
 			if (in_scroll) {
 				// Scroll Mode with Axis Lock:
 				// Down (+rot_dy) scrolls down (-INPUT_REL_WHEEL)
@@ -234,6 +242,7 @@ static int paw3204_init(const struct device *dev)
 
 	data->dev = dev;
 	data->scroll_mode = false;
+	data->was_in_scroll = false;
 	data->speed_div = 2;   // Divisor 2: 50% speed for precise control
 	data->scroll_div = 6;  // Divisor 6: Smooth vertical scrolling
 	data->scroll_y_accum = 0;
@@ -298,13 +307,13 @@ static int paw3204_pm_action(const struct device *dev, enum pm_device_action act
 	case PM_DEVICE_ACTION_SUSPEND:
 		k_work_cancel_delayable(&data->poll_work);
 		if (cfg->pow_gpio.port != NULL && gpio_is_ready_dt(&cfg->pow_gpio)) {
-			gpio_pin_set_dt(&cfg->pow_gpio, 1); // Power OFF (Active LOW)
+			gpio_pin_set_dt(&cfg->pow_gpio, 0); // logical inactive = physical HIGH = Power OFF
 		}
 		LOG_INF("PAW3204 suspended, power OFF");
 		break;
 	case PM_DEVICE_ACTION_RESUME:
 		if (cfg->pow_gpio.port != NULL && gpio_is_ready_dt(&cfg->pow_gpio)) {
-			gpio_pin_set_dt(&cfg->pow_gpio, 0); // Power ON (Active LOW)
+			gpio_pin_set_dt(&cfg->pow_gpio, 1); // logical active = physical LOW = Power ON
 			k_msleep(50);
 		}
 		paw3204_write_reg(cfg, 0x00, 0xFF);
