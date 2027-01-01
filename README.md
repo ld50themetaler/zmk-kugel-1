@@ -6,7 +6,7 @@ Bluetooth Low Energy (BLE) および USB で動作し、**ZMK Studio** による
 キーマップは **ZMK Studio** と **Keymap Editor** の両方で編集できます。  
 最新の安定版ファームウェアは [Releases](https://github.com/ld50themetaler/zmk-kugel-1/releases) からダウンロードできます。
 
-**ブランチについて**: `main` が安定版です。`dev`（ディープスリープ有効化）、`dev+dya-studio`（DYA Studio対応）、`feat/use-external-trackball-module`（トラックボール制御の外部モジュール化）は検証中のブランチで、mainへの統合は未定です。
+**ブランチについて**: `main` が安定版、`dev` が検証版（ディープスリープ有効化、DYA Studio対応、Torabo-tsuki互換コンボ、Q/V長押しスクロールレイヤー）です。devの内容は安定稼働を確認してからmainへ統合します。
 
 ---
 
