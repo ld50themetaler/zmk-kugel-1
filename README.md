@@ -159,7 +159,9 @@ Bluetooth Low Energy (BLE) および USB で動作し、**ZMK Studio** による
   - 進む / 戻る、スナイパー、スクロールトグルキーを配置
 - **Layer 5: Snipe**
   - 超低速・精密エイムモード（通常の 1/3 の速度）
-- **Layer 6 / 7**
+- **Layer 6: Scroll**（devのみ）
+  - `Q` / `V` 長押しで移行するトラックボールスクロールレイヤー
+- **Layer 7**
   - 全キー透過の予備レイヤー（ZMK Studio / Keymap Editorでの拡張用）
 
 ---
